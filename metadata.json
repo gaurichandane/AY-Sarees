@@ -1,0 +1,6 @@
+{
+  "name": "Maison Aurelia",
+  "description": "A royal luxury e-commerce boutique offering handcrafted leather goods, fine horology, silk accessories, haute fragrance, and bespoke jewelry with an owner admin dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
