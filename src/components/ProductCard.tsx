@@ -104,7 +104,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         </p>
 
         {/* Price baseline and action */}
-        <div className="mt-auto flex items-end justify-between gap-3 border-t border-[#E8DCD1]/80 pt-4 mt-5">
+        <div className="mt-auto pt-5">
+          <div className="flex items-end justify-between gap-3 border-t border-[#E8DCD1]/80 pt-4">
           <div className="flex flex-col">
             <div className="flex items-baseline gap-2 tabular-nums">
               <span className="text-base font-semibold text-[#292421]">
@@ -135,6 +136,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             <ShoppingBag className="h-3.5 w-3.5 stroke-[1.8]" />
             {outOfStock ? 'Unavailable' : 'Add'}
           </button>
+          </div>
         </div>
       </div>
     </article>

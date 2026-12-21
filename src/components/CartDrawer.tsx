@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -48,19 +48,19 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const [postalCode, setPostalCode] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'Card' | 'Cash on Delivery'>('Card');
 
+  const prevOpenRef = useRef(false);
+
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !prevOpenRef.current) {
+      setConfirmedOrder(null);
       setStep(startAtCheckout && items.length > 0 ? 'checkout' : 'cart');
       if (auth.currentUser) {
-        if (!customerName && auth.currentUser.displayName) {
-          setCustomerName(auth.currentUser.displayName);
-        }
-        if (!customerEmail && auth.currentUser.email) {
-          setCustomerEmail(auth.currentUser.email);
-        }
+        setCustomerName((prev) => prev || auth.currentUser?.displayName || '');
+        setCustomerEmail((prev) => prev || auth.currentUser?.email || '');
       }
     }
-  }, [isOpen, startAtCheckout, items.length, customerEmail, customerName]);
+    prevOpenRef.current = isOpen;
+  }, [isOpen, startAtCheckout, items.length]);
 
   useEffect(() => {
     if (!isOpen) return;

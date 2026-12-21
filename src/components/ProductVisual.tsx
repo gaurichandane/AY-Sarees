@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Gem } from 'lucide-react';
 
 interface ProductVisualProps {
@@ -106,6 +106,10 @@ export const ProductVisual: React.FC<ProductVisualProps> = ({
   aspectClass = 'aspect-[4/3]',
 }) => {
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
 
   if (!src || failed) {
     return (

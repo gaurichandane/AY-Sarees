@@ -423,7 +423,7 @@ export async function createOrder(input: CreateOrderInput) {
       // Complimentary express courier over $500
       const shippingCents = subtotalCents >= 50000 ? 0 : 2500;
       const totalCents = subtotalCents + shippingCents;
-      const orderNumber = `MA-${Math.floor(10000 + Math.random() * 90000)}`;
+      const orderNumber = `AY-${Date.now().toString().slice(-5)}${Math.floor(10 + Math.random() * 90)}`;
 
       const [order] = await tx
         .insert(orders)

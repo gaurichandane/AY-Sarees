@@ -155,6 +155,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
   }, [isAdmin, fetchOrders]);
 
+  useEffect(() => {
+    if (!formOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFormOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [formOpen]);
+
   const handleSignIn = async () => {
     setSigningIn(true);
     try {
@@ -209,6 +218,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    event.target.value = '';
     if (!file) return;
     if (!file.type.startsWith('image/')) {
       onNotify('Please select a valid image file (PNG, JPG, or WebP).', 'error');
@@ -992,9 +1002,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   type="text"
                   value={form.imageUrl}
                   onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
-                  placeholder="Paste https:// image URL or choose a studio preset below"
+                  placeholder="Paste direct image URL (.jpg/.png/.webp) or click Upload Image"
                   className="mt-2.5 w-full rounded-xl border border-[#E8DCD1] bg-[#FFF9F1] px-3.5 py-2 text-xs text-[#292421] focus:border-[#4A1830] focus:outline-none"
                 />
+
+                {/(share\.google|drive\.google\.com|photos\.app\.goo\.gl)/i.test(
+                  form.imageUrl,
+                ) && (
+                  <p className="mt-2 rounded-lg bg-[#7A2030]/10 px-3 py-2 text-[11px] font-medium text-[#7A2030]">
+                    This link opens a webpage rather than a direct image file, so it
+                    won&apos;t display on the store. Please use the Upload Image button
+                    above to attach the photo directly from your device.
+                  </p>
+                )}
 
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {STUDIO_IMAGE_PRESETS.map((preset) => (

@@ -117,7 +117,31 @@ export default function App() {
       if (!response.ok) {
         throw new Error(data.error || 'Unable to load the collection.');
       }
-      setProducts(data.products ?? []);
+      const nextProducts: Product[] = data.products ?? [];
+      setProducts(nextProducts);
+      setSelectedProduct((prev) =>
+        prev ? nextProducts.find((p) => p.id === prev.id) ?? null : null,
+      );
+      // Keep localStorage cart aligned with live prices, stock, and deletions
+      setCartItems((prev) =>
+        prev
+          .map((item) => {
+            const live = nextProducts.find((p) => p.id === item.productId);
+            if (!live || live.stock <= 0) return null;
+            return {
+              ...item,
+              sku: live.sku,
+              name: live.name,
+              category: live.category,
+              imageUrl: live.imageUrl,
+              unitPriceCents: live.priceCents,
+              originalPriceCents: live.originalPriceCents,
+              maxStock: live.stock,
+              quantity: Math.min(item.quantity, live.stock),
+            };
+          })
+          .filter((item): item is CartItem => item !== null),
+      );
     } catch (err) {
       setError(
         err instanceof Error
@@ -237,10 +261,16 @@ export default function App() {
       const size = selectedSize ?? product.sizes[0] ?? '';
       const key = getCartItemKey(product.id, color, size);
 
+      const existing = cartItems.find((i) => i.key === key);
+      if (existing && existing.quantity >= product.stock) {
+        notify(`Maximum available stock (${product.stock}) is already in your bag.`, 'error');
+        return;
+      }
+
       setCartItems((prev) => {
-        const existing = prev.find((i) => i.key === key);
-        if (existing) {
-          const nextQty = Math.min(product.stock, existing.quantity + quantity);
+        const current = prev.find((i) => i.key === key);
+        if (current) {
+          const nextQty = Math.min(product.stock, current.quantity + quantity);
           return prev.map((i) =>
             i.key === key
               ? { ...i, quantity: nextQty, maxStock: product.stock }
@@ -267,7 +297,7 @@ export default function App() {
       });
       notify(`${product.name} added to your shopping bag.`, 'success');
     },
-    [notify],
+    [cartItems, notify],
   );
 
   const handleBuyNow = useCallback(

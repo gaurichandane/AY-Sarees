@@ -97,7 +97,15 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     return () => {
       active = false;
     };
-  }, [product.id, product.colors, product.sizes]);
+    // Reset selection only when opening a different product
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product.id]);
+
+  useEffect(() => {
+    if (product.stock > 0) {
+      setQuantity((q) => Math.min(Math.max(1, q), product.stock));
+    }
+  }, [product.stock]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

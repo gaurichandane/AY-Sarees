@@ -24,37 +24,26 @@ export const Footer: React.FC<FooterProps> = ({ onNavigateSection, onOpenAdmin }
               heirloom Florentine leathercraft, Swiss horology, and bespoke silk and
               fragrance editions.
             </p>
-            <div className="mt-6 flex items-center gap-5 text-xs font-medium text-[#D8B98A]">
+            <div className="mt-6 flex flex-wrap items-center gap-5 text-xs font-medium text-[#D8B98A]">
               <a
-                href="#contact"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onNavigateSection('contact');
-                }}
+                href="tel:9834966658"
                 className="transition-opacity hover:opacity-75"
               >
-                Instagram
+                Call 9834966658
               </a>
               <a
-                href="#contact"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onNavigateSection('contact');
-                }}
+                href="mailto:chandane7150@gmail.com"
                 className="transition-opacity hover:opacity-75"
               >
-                Pinterest
+                Email Boutique
               </a>
-              <a
-                href="#contact"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onNavigateSection('contact');
-                }}
-                className="transition-opacity hover:opacity-75"
+              <button
+                type="button"
+                onClick={() => onNavigateSection('shop')}
+                className="cursor-pointer transition-opacity hover:opacity-75"
               >
-                Editorial Journal
-              </a>
+                Shop Collection
+              </button>
             </div>
           </div>
 
