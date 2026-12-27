@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ArrowLeft,
+  Eye,
+  EyeOff,
   Loader2,
   Lock,
   LogOut,
@@ -13,13 +15,11 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { authFetch, logOut, signInWithGoogle } from '../lib/firebase';
 import {
   CATEGORIES,
   ORDER_STATUSES,
   STUDIO_IMAGE_PRESETS,
   formatPrice,
-  type AuthUserProfile,
   type Order,
   type Product,
 } from '../types';
@@ -27,9 +27,6 @@ import { ProductVisual } from './ProductVisual';
 
 interface AdminDashboardProps {
   products: Product[];
-  authUser: AuthUserProfile | null;
-  authLoading: boolean;
-  onAuthChange: () => Promise<void>;
   onProductsChanged: () => Promise<void>;
   onReturnToStore: () => void;
   onNotify: (message: string, type: 'success' | 'error') => void;
@@ -106,17 +103,21 @@ function compressImageToDataUrl(file: File): Promise<string> {
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   products,
-  authUser,
-  authLoading,
-  onAuthChange,
   onProductsChanged,
   onReturnToStore,
   onNotify,
 }) => {
+  const [adminToken, setAdminToken] = useState<string | null>(null);
+  const [pinConfigured, setPinConfigured] = useState<boolean | null>(null);
+  const [pinInput, setPinInput] = useState('');
+  const [confirmPinInput, setConfirmPinInput] = useState('');
+  const [showPin, setShowPin] = useState(false);
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [unlocking, setUnlocking] = useState(false);
+
   const [activeTab, setActiveTab] = useState<'products' | 'orders'>('products');
   const [orders, setOrders] = useState<Order[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
-  const [signingIn, setSigningIn] = useState(false);
 
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState<ProductFormState>(EMPTY_FORM);
@@ -127,13 +128,49 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [busyProductId, setBusyProductId] = useState<number | null>(null);
   const [busyOrderId, setBusyOrderId] = useState<number | null>(null);
 
-  const isAdmin = authUser?.role === 'admin';
+  const isAdmin = Boolean(adminToken);
+
+  const adminFetch = useCallback(
+    async (input: string, init: RequestInit = {}) => {
+      if (!adminToken) {
+        throw new Error('Admin session expired. Please enter your password again.');
+      }
+      const headers = new Headers(init.headers);
+      headers.set('Authorization', `Bearer ${adminToken}`);
+      if (typeof init.body === 'string' && !headers.has('Content-Type')) {
+        headers.set('Content-Type', 'application/json');
+      }
+      const response = await fetch(input, { ...init, headers });
+      if (response.status === 401) {
+        setAdminToken(null);
+        setOrders([]);
+        setPinError('Your admin session expired. Please enter your password again.');
+      }
+      return response;
+    },
+    [adminToken],
+  );
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/admin/status')
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error('Status error'))))
+      .then((data: { configured?: boolean }) => {
+        if (active) setPinConfigured(Boolean(data.configured));
+      })
+      .catch(() => {
+        if (active) setPinConfigured(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const fetchOrders = useCallback(async () => {
-    if (!isAdmin) return;
+    if (!adminToken) return;
     setOrdersLoading(true);
     try {
-      const response = await authFetch('/api/admin/orders');
+      const response = await adminFetch('/api/admin/orders');
       const data = await response.json();
       if (!response.ok) {
         throw new Error(data.error || 'Unable to load orders.');
@@ -147,7 +184,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     } finally {
       setOrdersLoading(false);
     }
-  }, [isAdmin, onNotify]);
+  }, [adminToken, adminFetch, onNotify]);
 
   useEffect(() => {
     if (isAdmin) {
@@ -164,32 +201,61 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [formOpen]);
 
-  const handleSignIn = async () => {
-    setSigningIn(true);
+  const handleUnlockSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setPinError(null);
+    const trimmed = pinInput.trim();
+    if (!trimmed) {
+      setPinError('Please enter your admin password.');
+      return;
+    }
+
+    if (pinConfigured === false && trimmed !== confirmPinInput.trim()) {
+      setPinError('The two passcodes do not match.');
+      return;
+    }
+
+    setUnlocking(true);
     try {
-      await signInWithGoogle();
-      await onAuthChange();
+      const endpoint =
+        pinConfigured === false ? '/api/admin/setup-pin' : '/api/admin/unlock';
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin: trimmed }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || 'Incorrect password.');
+      }
+      setPinConfigured(true);
+      setAdminToken(data.token as string);
+      setPinInput('');
+      setConfirmPinInput('');
+      setPinError(null);
+      onNotify('Admin dashboard unlocked.', 'success');
     } catch (error) {
-      onNotify(
-        error instanceof Error ? error.message : 'Sign in was cancelled.',
-        'error',
+      setPinError(
+        error instanceof Error ? error.message : 'Unable to unlock admin dashboard.',
       );
     } finally {
-      setSigningIn(false);
+      setUnlocking(false);
     }
   };
 
-  const handleSignOut = async () => {
-    await logOut();
-    await onAuthChange();
+  const handleLockAdmin = () => {
+    setAdminToken(null);
     setOrders([]);
-    onNotify('Signed out safely.', 'success');
+    setPinInput('');
+    setPinError(null);
+    setFormOpen(false);
+    onNotify('Admin panel locked.', 'success');
   };
 
   const openNewProductForm = () => {
     setForm({
       ...EMPTY_FORM,
-      sku: `MA-${Math.floor(1100 + Math.random() * 8800)}`,
+      sku: `AY-${Math.floor(1100 + Math.random() * 8800)}`,
     });
     setFormOpen(true);
   };
@@ -248,7 +314,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const stock = Math.max(0, Math.floor(Number(form.stock)));
 
     if (!Number.isFinite(priceCents) || priceCents < 100) {
-      onNotify('Please enter a valid selling price (at least $1).', 'error');
+      onNotify('Please enter a valid selling price (at least ₹1).', 'error');
       return;
     }
     if (!Number.isFinite(originalPriceCents) || originalPriceCents < 100) {
@@ -289,7 +355,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         ? `/api/admin/products/${form.id}`
         : '/api/admin/products';
       const method = form.id ? 'PUT' : 'POST';
-      const response = await authFetch(endpoint, {
+      const response = await adminFetch(endpoint, {
         method,
         body: JSON.stringify(payload),
       });
@@ -318,7 +384,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     if (nextStock === product.stock) return;
     setBusyProductId(product.id);
     try {
-      const response = await authFetch(`/api/admin/products/${product.id}`, {
+      const response = await adminFetch(`/api/admin/products/${product.id}`, {
         method: 'PUT',
         body: JSON.stringify({ stock: nextStock }),
       });
@@ -341,7 +407,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handleDeleteProduct = async (product: Product) => {
     setBusyProductId(product.id);
     try {
-      const response = await authFetch(`/api/admin/products/${product.id}`, {
+      const response = await adminFetch(`/api/admin/products/${product.id}`, {
         method: 'DELETE',
       });
       const data = await response.json();
@@ -364,7 +430,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handleOrderStatusChange = async (orderId: number, status: string) => {
     setBusyOrderId(orderId);
     try {
-      const response = await authFetch(`/api/admin/orders/${orderId}/status`, {
+      const response = await adminFetch(`/api/admin/orders/${orderId}/status`, {
         method: 'PATCH',
         body: JSON.stringify({ status }),
       });
@@ -386,40 +452,118 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
   };
 
-  if (authLoading) {
+  if (pinConfigured === null) {
     return (
       <main className="mx-auto flex min-h-[70vh] max-w-4xl items-center justify-center px-4 py-16">
         <div className="flex items-center gap-3 text-sm text-[#5C524B]">
           <Loader2 className="h-5 w-5 animate-spin text-[#4A1830]" />
-          Verifying owner credentials...
+          Loading owner console...
         </div>
       </main>
     );
   }
 
-  if (!authUser) {
+  if (!isAdmin) {
+    const isSetupMode = pinConfigured === false;
     return (
-      <main className="mx-auto flex min-h-[72vh] max-w-xl flex-col items-center justify-center px-4 py-16 text-center">
-        <div className="w-full rounded-3xl border border-[#E8DCD1] bg-[#FAF2E6] p-8 sm:p-10">
+      <main className="mx-auto flex min-h-[72vh] max-w-md flex-col items-center justify-center px-4 py-16 text-center">
+        <form
+          onSubmit={handleUnlockSubmit}
+          className="w-full rounded-3xl border border-[#E8DCD1] bg-[#FAF2E6] p-8 sm:p-10"
+        >
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#4A1830] text-[#D8B98A]">
             <Lock className="h-6 w-6 stroke-[1.6]" />
           </div>
           <h1 className="mt-5 font-serif-luxury text-3xl font-semibold text-[#292421]">
-            Owner Administration
+            {isSetupMode ? 'Set Admin Password' : 'Owner Admin Access'}
           </h1>
-          <p className="mt-2.5 text-sm leading-relaxed text-[#5C524B]">
-            This private atelier console is restricted to the shop owner for managing
-            products, stock availability, and client orders.
+          <p className="mt-2 text-sm leading-relaxed text-[#5C524B]">
+            {isSetupMode
+              ? 'Create your private admin password to protect products, stock, and customer orders.'
+              : 'Enter your private admin password to manage AY Sarees and Accessories products and orders.'}
           </p>
-          <div className="mt-7 flex flex-col gap-3">
+
+          <div className="mt-6 space-y-3 text-left">
+            <div>
+              <label
+                htmlFor="admin-pin-input"
+                className="mb-1 block text-xs font-medium text-[#292421]"
+              >
+                {isSetupMode ? 'New Admin Password / PIN' : 'Admin Password / PIN'}
+              </label>
+              <div className="relative">
+                <input
+                  id="admin-pin-input"
+                  type={showPin ? 'text' : 'password'}
+                  inputMode="numeric"
+                  autoComplete="current-password"
+                  autoFocus
+                  required
+                  value={pinInput}
+                  onChange={(e) => {
+                    setPinInput(e.target.value);
+                    if (pinError) setPinError(null);
+                  }}
+                  placeholder="Enter password"
+                  className="h-12 w-full rounded-xl border border-[#E8DCD1] bg-[#FFF9F1] pl-4 pr-11 text-base tracking-widest text-[#292421] focus:border-[#4A1830] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPin((prev) => !prev)}
+                  aria-label={showPin ? 'Hide password' : 'Show password'}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-full p-1.5 text-[#5C524B] hover:text-[#4A1830]"
+                >
+                  {showPin ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {isSetupMode && (
+              <div>
+                <label
+                  htmlFor="admin-pin-confirm"
+                  className="mb-1 block text-xs font-medium text-[#292421]"
+                >
+                  Confirm Password / PIN
+                </label>
+                <input
+                  id="admin-pin-confirm"
+                  type={showPin ? 'text' : 'password'}
+                  inputMode="numeric"
+                  required
+                  value={confirmPinInput}
+                  onChange={(e) => {
+                    setConfirmPinInput(e.target.value);
+                    if (pinError) setPinError(null);
+                  }}
+                  placeholder="Re-enter password"
+                  className="h-12 w-full rounded-xl border border-[#E8DCD1] bg-[#FFF9F1] px-4 text-base tracking-widest text-[#292421] focus:border-[#4A1830] focus:outline-none"
+                />
+              </div>
+            )}
+
+            {pinError && (
+              <p
+                role="alert"
+                className="rounded-xl bg-[#7A2030]/10 px-3.5 py-2 text-xs font-medium text-[#7A2030]"
+              >
+                {pinError}
+              </p>
+            )}
+          </div>
+
+          <div className="mt-6 flex flex-col gap-3">
             <button
-              type="button"
-              disabled={signingIn}
-              onClick={handleSignIn}
+              type="submit"
+              disabled={unlocking}
               className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#4A1830] px-6 text-sm font-semibold text-[#FFF9F1] transition-colors hover:bg-[#361022] disabled:opacity-55"
             >
-              {signingIn && <Loader2 className="h-4 w-4 animate-spin" />}
-              Sign In with Google
+              {unlocking && <Loader2 className="h-4 w-4 animate-spin" />}
+              {isSetupMode ? 'Save & Open Admin Panel' : 'Unlock Admin Panel'}
             </button>
             <button
               type="button"
@@ -430,43 +574,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               Return to Storefront
             </button>
           </div>
-        </div>
-      </main>
-    );
-  }
-
-  if (!isAdmin) {
-    return (
-      <main className="mx-auto flex min-h-[72vh] max-w-xl flex-col items-center justify-center px-4 py-16 text-center">
-        <div className="w-full rounded-3xl border border-[#E8DCD1] bg-[#FAF2E6] p-8 sm:p-10">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#7A2030]/15 text-[#7A2030]">
-            <Lock className="h-6 w-6" />
-          </div>
-          <h1 className="mt-5 font-serif-luxury text-3xl font-semibold text-[#292421]">
-            Access Restricted
-          </h1>
-          <p className="mt-2.5 text-sm leading-relaxed text-[#5C524B]">
-            Signed in as <strong className="text-[#292421]">{authUser.email}</strong>.
-            Only the authorized shop owner account can manage inventory and orders.
-          </p>
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-            <button
-              type="button"
-              onClick={onReturnToStore}
-              className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#4A1830] px-5 text-xs font-semibold text-[#FFF9F1]"
-            >
-              Back to Storefront
-            </button>
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[#E8DCD1] bg-[#FFF9F1] px-5 text-xs font-semibold text-[#292421]"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              Switch Account
-            </button>
-          </div>
-        </div>
+        </form>
       </main>
     );
   }
@@ -493,7 +601,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             Atelier Admin Dashboard
           </h1>
           <p className="mt-1 text-sm text-[#5C524B]">
-            Signed in as {authUser.email}
+            AY Sarees and Accessories · Protected owner session
           </p>
         </div>
 
@@ -508,11 +616,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </button>
           <button
             type="button"
-            onClick={handleSignOut}
+            onClick={handleLockAdmin}
             className="inline-flex h-11 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-[#E8DCD1] bg-[#FAF2E6] px-4 text-xs font-semibold text-[#292421] transition-colors hover:border-[#4A1830]"
           >
             <LogOut className="h-3.5 w-3.5" />
-            Sign Out
+            Lock Admin
           </button>
         </div>
       </div>
@@ -722,7 +830,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </span>
                       <span aria-hidden="true">·</span>
                       <span>
-                        {new Date(order.createdAt).toLocaleDateString('en-US', {
+                        {new Date(order.createdAt).toLocaleDateString('en-IN', {
                           month: 'short',
                           day: 'numeric',
                           year: 'numeric',
@@ -874,7 +982,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-medium text-[#292421]">
-                    Original Price ($)
+                    Original Price (₹)
                   </label>
                   <input
                     type="number"
@@ -891,7 +999,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-medium text-[#292421]">
-                    Selling Price ($)
+                    Selling Price (₹)
                   </label>
                   <input
                     type="number"

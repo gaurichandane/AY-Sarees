@@ -1,10 +1,12 @@
 import type { Request, Response, NextFunction } from 'express';
 import type { DecodedIdToken } from 'firebase-admin/auth';
 import { adminAuth } from '../lib/firebase-admin.ts';
+import { verifyAdminSessionToken } from '../lib/admin-auth.ts';
 import { getOrCreateUser } from '../db/queries.ts';
 
 export interface AuthRequest extends Request {
   user?: DecodedIdToken;
+  isAdminSession?: boolean;
   dbUser?: {
     id: number;
     uid: string;
@@ -73,18 +75,18 @@ export const requireAuth = async (
   }
 };
 
-export const requireAdmin = async (
+export const requireAdmin = (
   req: AuthRequest,
   res: Response,
   next: NextFunction,
-): Promise<void> => {
-  await requireAuth(req, res, () => {
-    if (!req.dbUser || req.dbUser.role !== 'admin') {
-      res.status(403).json({
-        error: 'Forbidden: Only the shop owner account may access the admin dashboard.',
-      });
-      return;
-    }
-    next();
-  });
+): void => {
+  const token = extractToken(req);
+  if (!token || !verifyAdminSessionToken(token)) {
+    res.status(401).json({
+      error: 'Admin passcode verification required. Please unlock the Admin Panel.',
+    });
+    return;
+  }
+  req.isAdminSession = true;
+  next();
 };

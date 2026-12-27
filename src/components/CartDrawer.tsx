@@ -46,7 +46,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const [shippingAddress, setShippingAddress] = useState('');
   const [city, setCity] = useState('');
   const [postalCode, setPostalCode] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<'Card' | 'Cash on Delivery'>('Card');
+  const paymentMethod = 'Cash on Delivery' as const;
 
   const prevOpenRef = useRef(false);
 
@@ -77,9 +77,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     (sum, item) => sum + item.unitPriceCents * item.quantity,
     0,
   );
-  const shippingCents = subtotalCents === 0 || subtotalCents >= 50000 ? 0 : 2500;
+  const shippingCents = subtotalCents === 0 || subtotalCents >= 200000 ? 0 : 9900;
   const totalCents = subtotalCents + shippingCents;
-  const remainingForFreeShipping = Math.max(0, 50000 - subtotalCents);
+  const remainingForFreeShipping = Math.max(0, 200000 - subtotalCents);
 
   const handlePlaceOrder = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -233,7 +233,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
               <p className="text-xs text-[#5C524B]">
                 Complete your delivery information below. Complimentary insured courier
-                applies automatically on orders of $500 or more.
+                applies automatically on orders of ₹2,000 or more.
               </p>
 
               <div>
@@ -326,21 +326,16 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 <span className="mb-2 block text-xs font-medium text-[#292421]">
                   Payment Method
                 </span>
-                <div className="grid grid-cols-2 gap-2">
-                  {(['Card', 'Cash on Delivery'] as const).map((method) => (
-                    <button
-                      key={method}
-                      type="button"
-                      onClick={() => setPaymentMethod(method)}
-                      className={`cursor-pointer rounded-xl border px-3 py-2.5 text-xs font-semibold transition-colors ${
-                        paymentMethod === method
-                          ? 'border-[#4A1830] bg-[#4A1830] text-[#FFF9F1]'
-                          : 'border-[#E8DCD1] bg-[#FAF2E6] text-[#292421] hover:border-[#D8B98A]'
-                      }`}
-                    >
-                      {method}
-                    </button>
-                  ))}
+                <div className="flex items-center justify-between rounded-xl border border-[#4A1830] bg-[#4A1830] px-4 py-3 text-[#FFF9F1]">
+                  <div>
+                    <span className="block text-xs font-semibold">
+                      Cash on Delivery
+                    </span>
+                    <span className="block text-[11px] text-[#E8DCD1]/85">
+                      Pay in cash when your order arrives at your doorstep.
+                    </span>
+                  </div>
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#D8B98A]" />
                 </div>
               </div>
 

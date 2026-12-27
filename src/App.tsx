@@ -146,7 +146,7 @@ export default function App() {
       setError(
         err instanceof Error
           ? err.message
-          : 'Unable to load the AY Sarees collection.',
+          : 'Unable to load the AY Sarees and Accessories collection.',
       );
     } finally {
       setLoading(false);
@@ -403,9 +403,6 @@ export default function App() {
         <div className="flex-1">
           <AdminDashboard
             products={products}
-            authUser={authUser}
-            authLoading={authLoading}
-            onAuthChange={syncAuthProfile}
             onProductsChanged={fetchProducts}
             onReturnToStore={() => setActiveView('store')}
             onNotify={notify}
@@ -418,7 +415,7 @@ export default function App() {
             <div className="relative mx-auto aspect-[16/10] max-h-[640px] w-full max-w-[1600px] sm:aspect-[16/8]">
               <img
                 src={HERO_CAMPAIGN_IMAGE}
-                alt="AY Sarees luxury showcase featuring burgundy leather, gold timepiece, crystal perfume bottle, and silk scarf on travertine stone"
+                alt="AY Sarees and Accessories luxury showcase featuring burgundy leather, gold timepiece, crystal perfume bottle, and silk scarf on travertine stone"
                 referrerPolicy="no-referrer"
                 className="h-full w-full object-cover object-center"
               />
@@ -591,7 +588,7 @@ export default function App() {
             {loading ? (
               <div className="flex flex-col items-center justify-center py-24 text-sm text-[#5C524B]">
                 <Loader2 className="mb-3 h-7 w-7 animate-spin text-[#4A1830]" />
-                Curating the AY Sarees gallery...
+                Curating the AY Sarees and Accessories gallery...
               </div>
             ) : error ? (
               <div className="rounded-3xl border border-[#7A2030]/20 bg-[#FAF2E6] p-10 text-center">
@@ -625,7 +622,7 @@ export default function App() {
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-7 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-3 lg:gap-7">
                 {filteredProducts.map((product) => (
                   <ProductCard
                     key={product.id}
@@ -655,7 +652,7 @@ export default function App() {
                     Crafted across four historic European ateliers
                   </h2>
                   <p className="mt-4 max-w-lg text-sm leading-relaxed text-[#E8DCD1] sm:text-[15px]">
-                    Every AY Sarees edition is produced in curated runs using
+                    Every AY Sarees and Accessories edition is produced in curated runs using
                     vegetable-tanned leathers, solid 18k champagne gold, 18-momme silk
                     twill, and high-concentration French extraits—designed to age with
                     quiet dignity across generations.

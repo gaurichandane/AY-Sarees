@@ -24,6 +24,13 @@ export const users = pgTable('users', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
+export const adminConfig = pgTable('admin_config', {
+  id: serial('id').primaryKey(),
+  key: text('key').notNull().unique(),
+  value: text('value').notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
 export const products = pgTable('products', {
   id: serial('id').primaryKey(),
   sku: text('sku').notNull().unique(),
@@ -106,7 +113,7 @@ export const orders = pgTable('orders', {
   shippingAddress: text('shipping_address').notNull(),
   city: text('city').notNull(),
   postalCode: text('postal_code').notNull(),
-  paymentMethod: text('payment_method').notNull().default('Card'),
+  paymentMethod: text('payment_method').notNull().default('Cash on Delivery'),
   status: text('status').notNull().default('Confirmed'),
   subtotalCents: integer('subtotal_cents').notNull(),
   shippingCents: integer('shipping_cents').notNull().default(0),

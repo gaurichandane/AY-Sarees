@@ -19,6 +19,15 @@ import {
 } from './src/db/queries.ts';
 import { ensureDatabaseSeeded } from './src/db/seed.ts';
 import {
+  claimInitialAdminPin,
+  clearFailedAttempts,
+  isAdminPinConfigured,
+  isRateLimited,
+  issueAdminSessionToken,
+  recordFailedAttempt,
+  verifyAdminPin,
+} from './src/lib/admin-auth.ts';
+import {
   optionalAuth,
   requireAdmin,
   requireAuth,
@@ -87,7 +96,7 @@ const createOrderSchema = z.object({
   shippingAddress: z.string().trim().min(4).max(240),
   city: z.string().trim().min(2).max(80),
   postalCode: z.string().trim().min(2).max(24),
-  paymentMethod: z.enum(['Card', 'Cash on Delivery']).default('Card'),
+  paymentMethod: z.literal('Cash on Delivery').default('Cash on Delivery'),
   items: z
     .array(
       z.object({
@@ -103,6 +112,10 @@ const createOrderSchema = z.object({
 
 const orderStatusSchema = z.object({
   status: z.enum(['Pending', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled']),
+});
+
+const adminPinSchema = z.object({
+  pin: z.string().trim().min(4, 'Passcode must be at least 4 characters.').max(32),
 });
 
 function parseId(raw: string): number | null {
@@ -265,7 +278,80 @@ async function startServer() {
     }
   });
 
-  // Owner Admin Endpoints
+  // Owner Admin Passcode Gate
+  app.get('/api/admin/status', async (_req: Request, res: Response) => {
+    try {
+      const configured = await isAdminPinConfigured();
+      res.json({ configured });
+    } catch (error) {
+      console.error('GET /api/admin/status error:', error);
+      res.status(500).json({ error: 'Unable to check admin status.' });
+    }
+  });
+
+  app.post('/api/admin/setup-pin', async (req: Request, res: Response) => {
+    const clientIp = req.ip || 'unknown';
+    if (isRateLimited(clientIp)) {
+      res.status(429).json({
+        error: 'Too many attempts. Please wait 15 minutes and try again.',
+      });
+      return;
+    }
+    try {
+      const parsed = adminPinSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          error: parsed.error.issues[0]?.message ?? 'Invalid passcode.',
+        });
+        return;
+      }
+      const claimed = await claimInitialAdminPin(parsed.data.pin);
+      if (!claimed) {
+        recordFailedAttempt(clientIp);
+        res.status(409).json({
+          error: 'An admin passcode is already configured. Please enter it to unlock.',
+        });
+        return;
+      }
+      clearFailedAttempts(clientIp);
+      const session = issueAdminSessionToken();
+      res.status(201).json(session);
+    } catch (error) {
+      console.error('POST /api/admin/setup-pin error:', error);
+      res.status(500).json({ error: 'Unable to save admin passcode.' });
+    }
+  });
+
+  app.post('/api/admin/unlock', async (req: Request, res: Response) => {
+    const clientIp = req.ip || 'unknown';
+    if (isRateLimited(clientIp)) {
+      res.status(429).json({
+        error: 'Too many incorrect attempts. Please wait 15 minutes and try again.',
+      });
+      return;
+    }
+    try {
+      const parsed = adminPinSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Please enter your admin password / PIN.' });
+        return;
+      }
+      const valid = await verifyAdminPin(parsed.data.pin);
+      if (!valid) {
+        recordFailedAttempt(clientIp);
+        res.status(401).json({ error: 'Incorrect admin password. Please try again.' });
+        return;
+      }
+      clearFailedAttempts(clientIp);
+      const session = issueAdminSessionToken();
+      res.json(session);
+    } catch (error) {
+      console.error('POST /api/admin/unlock error:', error);
+      res.status(500).json({ error: 'Unable to verify admin password.' });
+    }
+  });
+
+  // Owner Admin Endpoints (protected by verified server-side Admin PIN session token)
   app.post(
     '/api/admin/products',
     requireAdmin,
@@ -408,7 +494,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`AY Sarees server listening on http://0.0.0.0:${PORT}`);
+    console.log(`AY Sarees and Accessories server listening on http://0.0.0.0:${PORT}`);
   });
 }
 

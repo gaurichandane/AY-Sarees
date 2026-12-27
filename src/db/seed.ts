@@ -328,7 +328,7 @@ async function runSeed() {
           shippingAddress: '18 Mount Street, Mayfair',
           city: 'London',
           postalCode: 'W1K 2RN',
-          paymentMethod: 'Card',
+          paymentMethod: 'Cash on Delivery',
           status: 'Shipped',
           subtotalCents: tote[0].priceCents,
           shippingCents: 0,

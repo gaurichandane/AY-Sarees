@@ -17,7 +17,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigateSection, onOpenAdmin }
           {/* Brand column */}
           <div className="md:col-span-5">
             <h2 className="font-serif-luxury text-3xl font-semibold tracking-tight text-[#D8B98A]">
-              AY Sarees
+              AY Sarees and Accessories
             </h2>
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-[#E8DCD1]/80">
               An international luxury house devoted to quiet architectural form,
@@ -26,10 +26,10 @@ export const Footer: React.FC<FooterProps> = ({ onNavigateSection, onOpenAdmin }
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-5 text-xs font-medium text-[#D8B98A]">
               <a
-                href="tel:9834966658"
+                href="tel:7057389502"
                 className="transition-opacity hover:opacity-75"
               >
-                Call 9834966658
+                Call 7057389502
               </a>
               <a
                 href="mailto:chandane7150@gmail.com"
@@ -93,8 +93,8 @@ export const Footer: React.FC<FooterProps> = ({ onNavigateSection, onOpenAdmin }
               </li>
               <li className="flex items-center gap-2.5">
                 <Phone className="h-4 w-4 shrink-0 text-[#D8B98A]" />
-                <a href="tel:9834966658" className="tabular-nums transition-colors hover:text-[#D8B98A]">
-                  9834966658
+                <a href="tel:7057389502" className="tabular-nums transition-colors hover:text-[#D8B98A]">
+                  7057389502
                 </a>
               </li>
               <li className="flex items-center gap-2.5">
@@ -114,7 +114,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigateSection, onOpenAdmin }
         </div>
 
         <div className="mt-12 flex flex-col items-start justify-between gap-3 border-t border-[#E8DCD1]/15 pt-6 text-xs text-[#E8DCD1]/60 sm:flex-row sm:items-center">
-          <p>© {new Date().getFullYear()} AY Sarees. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} AY Sarees and Accessories. All rights reserved.</p>
           <p>Hingoni · Insured Delivery Across All Locations</p>
         </div>
       </div>

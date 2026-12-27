@@ -95,13 +95,13 @@ export interface AuthUserProfile {
   role: 'admin' | 'customer';
 }
 
-export function formatPrice(cents: number): string {
-  return new Intl.NumberFormat('en-US', {
+export function formatPrice(paise: number): string {
+  return new Intl.NumberFormat('en-IN', {
     style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
+    currency: 'INR',
+    minimumFractionDigits: paise % 100 === 0 ? 0 : 2,
     maximumFractionDigits: 2,
-  }).format(cents / 100);
+  }).format(paise / 100);
 }
 
 export function getDiscountPercent(originalCents: number, sellingCents: number): number {

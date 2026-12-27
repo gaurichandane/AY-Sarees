@@ -10,17 +10,13 @@ import {
   type ProductSpecification,
 } from './schema.ts';
 
-const DEFAULT_OWNER_EMAILS = [
-  'chandanegauri8275@gmail.com',
-  'chandane7150@gmail.com',
-];
+const DEFAULT_OWNER_EMAIL = 'chandane7150@gmail.com';
 
 function isOwnerEmail(email: string): boolean {
   const configured = process.env['ADMIN_EMAIL']?.trim().toLowerCase();
-  if (configured && configured.length > 0 && email === configured) {
-    return true;
-  }
-  return DEFAULT_OWNER_EMAILS.includes(email);
+  const ownerEmail =
+    configured && configured.length > 0 ? configured : DEFAULT_OWNER_EMAIL;
+  return email === ownerEmail;
 }
 
 export async function getOrCreateUser(
@@ -39,8 +35,7 @@ export async function getOrCreateUser(
       .limit(1);
 
     if (existing.length > 0) {
-      const nextRole =
-        isOwner || existing[0].role === 'admin' ? 'admin' : 'customer';
+      const nextRole = isOwner ? 'admin' : 'customer';
       if (
         existing[0].email !== normalizedEmail ||
         existing[0].role !== nextRole ||
@@ -365,7 +360,7 @@ export interface CreateOrderInput {
   shippingAddress: string;
   city: string;
   postalCode: string;
-  paymentMethod: 'Card' | 'Cash on Delivery';
+  paymentMethod: 'Cash on Delivery';
   items: Array<{
     productId: number;
     quantity: number;
@@ -420,8 +415,8 @@ export async function createOrder(input: CreateOrderInput) {
         });
       }
 
-      // Complimentary express courier over $500
-      const shippingCents = subtotalCents >= 50000 ? 0 : 2500;
+      // Complimentary insured courier on orders of ₹2,000 or more
+      const shippingCents = subtotalCents >= 200000 ? 0 : 9900;
       const totalCents = subtotalCents + shippingCents;
       const orderNumber = `AY-${Date.now().toString().slice(-5)}${Math.floor(10 + Math.random() * 90)}`;
 

@@ -483,7 +483,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               </button>
 
               <p className="mt-4 text-xs text-[#5C524B]">
-                Complimentary insured express delivery on orders over $500 · 30-day
+                Complimentary insured express delivery on orders over ₹2,000 · 30-day
                 atelier returns · Signature gift packaging included.
               </p>
 
